@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OCR 转 Markdown</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <section class="card">
+        <h1>OCR 转 Markdown</h1>
+        <p class="sub">
+          上传 PDF、Word、PPT 或图片，通过 MinerU 智能解析为 Markdown。
+        </p>
+
+        <form id="convertForm">
+          <label class="label" for="fileInput">选择文件</label>
+          <input id="fileInput" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,image/*" required />
+
+          <button id="submitBtn" type="submit">开始转换</button>
+        </form>
+
+        <p id="status" class="status"></p>
+      </section>
+
+      <section class="card result-card">
+        <div class="result-head">
+          <h2>Markdown 结果</h2>
+          <button id="downloadBtn" type="button" disabled>下载 .md</button>
+        </div>
+        <textarea id="result" placeholder="转换结果会显示在这里..." spellcheck="false"></textarea>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
