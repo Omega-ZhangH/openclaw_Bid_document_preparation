@@ -4,9 +4,52 @@ const submitBtn = document.getElementById('submitBtn');
 const statusEl = document.getElementById('status');
 const resultEl = document.getElementById('result');
 const downloadBtn = document.getElementById('downloadBtn');
+const dispatchObjectiveEl = document.getElementById('dispatchObjective');
+const dispatchBtn = document.getElementById('dispatchBtn');
+const dispatchStatusEl = document.getElementById('dispatchStatus');
+const agentStatusEls = {
+  coordinator: document.getElementById('agentStatusCoordinator'),
+  technical: document.getElementById('agentStatusTechnical'),
+  commercial: document.getElementById('agentStatusCommercial'),
+  reviewer: document.getElementById('agentStatusReviewer')
+};
+const agentOutputEls = {
+  coordinator: document.getElementById('agentOutputCoordinator'),
+  technical: document.getElementById('agentOutputTechnical'),
+  commercial: document.getElementById('agentOutputCommercial'),
+  reviewer: document.getElementById('agentOutputReviewer')
+};
 
 let latestMarkdown = '';
 let latestSourceName = 'result';
+let dispatchRunning = false;
+const POLL_INTERVAL_MS = 2000;
+const MAX_POLL_MS = 10 * 60 * 1000;
+const DISPATCH_POLL_MS = 3000;
+const MAX_DISPATCH_WAIT_MS = 20 * 60 * 1000;
+
+const STAGE_TEXT = {
+  queued: '任务已创建，等待处理...',
+  request_upload_url: '正在向 MinerU 申请上传地址...',
+  upload_to_oss: '正在上传文件到 MinerU OSS...',
+  poll_extract_result: 'MinerU 正在解析内容，请稍候...',
+  download_zip: '正在下载并整理 Markdown...',
+  done: '转换完成，可以直接复制内容或下载 .md 文件。'
+};
+
+const DISPATCH_STAGE_TEXT = {
+  queued: 'OpenClaw 任务已创建，等待调度...',
+  coordinating: '统筹虾正在拆解任务...',
+  processing: '技术虾/商务虾正在并行执行...',
+  reviewing: '审核虾正在复核一致性...',
+  completed: 'Agent 协同已完成。'
+};
+
+const AGENT_STATUS_TEXT = {
+  idle: '等待中',
+  working: '执行中',
+  done: '已完成'
+};
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -21,32 +64,48 @@ form.addEventListener('submit', async (event) => {
   formData.append('file', file);
 
   setBusy(true);
-  setStatus('正在上传并解析，MinerU 处理中，请耐心等待...');
+  setStatus('正在创建转换任务...');
+  latestMarkdown = '';
+  latestSourceName = 'result';
+  updateDispatchButton();
+  resetAgentPanels();
+  setDispatchStatus('等待可分发的 Markdown 内容...');
   resultEl.value = '';
   downloadBtn.disabled = true;
 
   try {
-    const response = await fetch('/api/convert', {
+    const createRes = await fetch('/api/convert', {
       method: 'POST',
       body: formData
     });
+    const createPayload = await toJsonSafe(createRes);
 
-    const payload = await response.json();
-
-    if (!response.ok) {
-      const message = payload?.message || '转换失败。';
-      const detail = payload?.detail ? `\n详情: ${JSON.stringify(payload.detail)}` : '';
+    if (!createRes.ok) {
+      const message = createPayload?.message || '创建任务失败。';
+      const detail = createPayload?.detail ? `\n详情: ${stringifyDetail(createPayload.detail)}` : '';
       throw new Error(message + detail);
     }
 
-    latestMarkdown = payload.markdown || '';
-    latestSourceName = payload.fileName || file.name || 'result';
+    const jobId = createPayload?.jobId;
+    const statusUrl = createPayload?.statusUrl || `/api/convert/${jobId}`;
+    if (!jobId) {
+      throw new Error('服务端未返回任务 ID。');
+    }
+
+    setStatus('任务已提交，开始处理...');
+    const finalPayload = await pollJobResult(statusUrl);
+    latestMarkdown = finalPayload.markdown || '';
+    latestSourceName = finalPayload.fileName || file.name || 'result';
 
     resultEl.value = latestMarkdown;
     downloadBtn.disabled = !latestMarkdown;
-    setStatus('转换完成，可以直接复制内容或下载 .md 文件。');
+    setStatus(STAGE_TEXT.done);
+    setDispatchStatus('可以开始分配给 Agent。');
+    updateDispatchButton();
   } catch (error) {
-    setStatus(`转换失败: ${error.message}`, true);
+    const networkHint = await getNetworkHint();
+    const hintText = networkHint ? `\n${networkHint}` : '';
+    setStatus(`转换失败: ${error.message}${hintText}`, true);
   } finally {
     setBusy(false);
   }
@@ -67,12 +126,180 @@ downloadBtn.addEventListener('click', () => {
   URL.revokeObjectURL(url);
 });
 
+dispatchBtn.addEventListener('click', async () => {
+  if (!latestMarkdown) {
+    setDispatchStatus('请先完成一次 Markdown 转换。', true);
+    return;
+  }
+
+  dispatchRunning = true;
+  updateDispatchButton();
+  resetAgentPanels();
+  setDispatchStatus('正在连接 OpenClaw 并创建任务...');
+
+  try {
+    const response = await fetch('/api/openclaw/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        markdown: latestMarkdown,
+        sourceName: latestSourceName,
+        objective: dispatchObjectiveEl.value.trim()
+      })
+    });
+    const payload = await toJsonSafe(response);
+    if (!response.ok) {
+      const message = payload?.message || '创建 OpenClaw 任务失败。';
+      const detail = payload?.detail ? `\n详情: ${stringifyDetail(payload.detail)}` : '';
+      throw new Error(message + detail);
+    }
+
+    const taskId = payload?.taskId;
+    if (!taskId) throw new Error('服务端未返回 OpenClaw 任务 ID。');
+
+    setDispatchStatus('任务已创建，开始分发...');
+    await pollDispatchTask(taskId);
+    setDispatchStatus('OpenClaw 分发完成。');
+  } catch (error) {
+    setDispatchStatus(`分发失败: ${error.message}`, true);
+  } finally {
+    dispatchRunning = false;
+    updateDispatchButton();
+  }
+});
+
 function setBusy(isBusy) {
   submitBtn.disabled = isBusy;
   fileInput.disabled = isBusy;
+  updateDispatchButton();
 }
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.style.color = isError ? '#b31d2c' : '#1d3f68';
 }
+
+function setDispatchStatus(text, isError = false) {
+  dispatchStatusEl.textContent = text;
+  dispatchStatusEl.style.color = isError ? '#b31d2c' : '#1d3f68';
+}
+
+function updateDispatchButton() {
+  const convertBusy = submitBtn.disabled;
+  dispatchBtn.disabled = convertBusy || dispatchRunning || !latestMarkdown;
+}
+
+function resetAgentPanels() {
+  for (const key of Object.keys(agentStatusEls)) {
+    agentStatusEls[key].textContent = AGENT_STATUS_TEXT.idle;
+    agentOutputEls[key].textContent = '';
+  }
+}
+
+function updateAgentPanels(agentStatus) {
+  if (!agentStatus) return;
+  for (const key of Object.keys(agentStatusEls)) {
+    const item = agentStatus[key];
+    if (!item) continue;
+    const statusText = AGENT_STATUS_TEXT[item.status] || item.status || '未知';
+    agentStatusEls[key].textContent = statusText;
+    if (typeof item.output === 'string') {
+      agentOutputEls[key].textContent = item.output;
+    }
+  }
+}
+
+async function pollDispatchTask(taskId) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < MAX_DISPATCH_WAIT_MS) {
+    const response = await fetch(`/api/openclaw/tasks/${taskId}?includeOutput=1`);
+    const payload = await toJsonSafe(response);
+
+    if (!response.ok) {
+      const message = payload?.message || '查询 OpenClaw 任务失败。';
+      const detail = payload?.detail ? `\n详情: ${stringifyDetail(payload.detail)}` : '';
+      throw new Error(message + detail);
+    }
+
+    updateAgentPanels(payload.agentStatus);
+    const stageText = DISPATCH_STAGE_TEXT[payload.state] || `处理中（${payload.state || 'unknown'}）...`;
+    setDispatchStatus(stageText);
+
+    if (payload.state === 'completed') return payload;
+    if (payload.state === 'error') {
+      throw new Error(payload.error || 'Agent 任务失败');
+    }
+
+    await sleep(DISPATCH_POLL_MS);
+  }
+
+  throw new Error(`等待 OpenClaw 任务超时（>${MAX_DISPATCH_WAIT_MS / 1000}s）`);
+}
+
+async function pollJobResult(statusUrl) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < MAX_POLL_MS) {
+    const res = await fetch(statusUrl, { method: 'GET' });
+    const payload = await toJsonSafe(res);
+
+    if (!res.ok) {
+      const message = payload?.message || payload?.error?.message || '任务执行失败。';
+      const detail = payload?.error?.detail
+        ? `\n详情: ${stringifyDetail(payload.error.detail)}`
+        : '';
+      throw new Error(message + detail);
+    }
+
+    const stage = payload?.stage || payload?.status;
+    if (payload?.status === 'done') return payload;
+
+    const stageText = STAGE_TEXT[stage] || `处理中（${stage || 'unknown'}）...`;
+    setStatus(stageText);
+    await sleep(POLL_INTERVAL_MS);
+  }
+
+  throw new Error(`等待结果超时（>${MAX_POLL_MS / 1000}s）`);
+}
+
+async function getNetworkHint() {
+  try {
+    const response = await fetch('/api/diagnostics/network', { method: 'GET' });
+    const payload = await toJsonSafe(response);
+    const ossProbe = payload?.diagnostics?.ossProbe;
+    if (ossProbe && !ossProbe.ok) {
+      return `网络诊断：OSS 域名连通性异常（${ossProbe.error || 'unknown'}）。`;
+    }
+  } catch (_error) {
+    // 忽略诊断失败，避免覆盖主错误信息
+  }
+  return '';
+}
+
+async function toJsonSafe(response) {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch (_error) {
+    return { message: text };
+  }
+}
+
+function stringifyDetail(detail) {
+  if (typeof detail === 'string') return detail;
+  try {
+    return JSON.stringify(detail);
+  } catch (_error) {
+    return String(detail);
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+resetAgentPanels();
+updateDispatchButton();
+setDispatchStatus('等待可分发的 Markdown 内容...');

@@ -94,6 +94,7 @@ button:disabled {
   margin: 12px 0 0;
   min-height: 22px;
   color: #1d3f68;
+  white-space: pre-line;
 }
 
 .result-head {
@@ -106,12 +107,69 @@ button:disabled {
 
 textarea {
   width: 100%;
-  min-height: 420px;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px;
   line-height: 1.5;
   resize: vertical;
+}
+
+#result {
+  min-height: 420px;
+}
+
+#dispatchObjective {
+  min-height: 96px;
+}
+
+.dispatch-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dispatch-head .status {
+  margin: 0;
+}
+
+.agent-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.agent-panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: #fbfdff;
+}
+
+.agent-panel h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.agent-state {
+  margin: 8px 0 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.agent-output {
+  margin: 0;
+  min-height: 140px;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 @media (max-width: 640px) {
@@ -124,7 +182,11 @@ textarea {
     padding: 14px;
   }
 
-  textarea {
+  #result {
     min-height: 320px;
+  }
+
+  .agent-grid {
+    grid-template-columns: 1fr;
   }
 }

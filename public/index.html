@@ -31,6 +31,46 @@
         </div>
         <textarea id="result" placeholder="转换结果会显示在这里..." spellcheck="false"></textarea>
       </section>
+
+      <section class="card dispatch-card">
+        <h2>OpenClaw Agent 分发</h2>
+        <p class="sub">将当前 Markdown 交给统筹/技术/商务/审核 Agent 协同处理。</p>
+
+        <label class="label" for="dispatchObjective">分发目标（可选）</label>
+        <textarea
+          id="dispatchObjective"
+          placeholder="例如：请按本项目生成技术标结构、商务响应要点与风险审查清单。"
+          spellcheck="false"
+        ></textarea>
+
+        <div class="dispatch-head">
+          <button id="dispatchBtn" type="button" disabled>分配给 Agent</button>
+          <span id="dispatchStatus" class="status"></span>
+        </div>
+
+        <div class="agent-grid">
+          <article class="agent-panel">
+            <h3>统筹虾</h3>
+            <p id="agentStatusCoordinator" class="agent-state">等待中</p>
+            <pre id="agentOutputCoordinator" class="agent-output"></pre>
+          </article>
+          <article class="agent-panel">
+            <h3>技术虾</h3>
+            <p id="agentStatusTechnical" class="agent-state">等待中</p>
+            <pre id="agentOutputTechnical" class="agent-output"></pre>
+          </article>
+          <article class="agent-panel">
+            <h3>商务虾</h3>
+            <p id="agentStatusCommercial" class="agent-state">等待中</p>
+            <pre id="agentOutputCommercial" class="agent-output"></pre>
+          </article>
+          <article class="agent-panel">
+            <h3>审核虾</h3>
+            <p id="agentStatusReviewer" class="agent-state">等待中</p>
+            <pre id="agentOutputReviewer" class="agent-output"></pre>
+          </article>
+        </div>
+      </section>
     </main>
 
     <script src="/app.js"></script>
