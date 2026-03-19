@@ -3,38 +3,62 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OCR 转 Markdown</title>
+    <meta name="description" content="OpenClaw 智能标书文档处理平台 — 上传文档自动转换 Markdown，多 Agent 协同分发处理。" />
+    <meta name="theme-color" content="#0e76d9" />
+    <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg" />
+    <link rel="apple-touch-icon" href="/assets/brand/favicon.svg" />
+    <title>OpenClaw 标书智能处理</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <main class="container">
+      <!-- ===== Section 1: Upload & Convert ===== -->
       <section class="card">
-        <h1>OCR 转 Markdown</h1>
-        <p class="sub">
-          上传 PDF、Word、PPT 或图片，通过 MinerU 智能解析为 Markdown。
-        </p>
+        <div class="section-header">
+          <img src="/assets/icons/upload.svg" alt="" class="section-icon" aria-hidden="true" />
+          <div>
+            <h1>OCR 转 Markdown</h1>
+            <p class="sub">上传 PDF、Word、PPT 或图片，通过 MinerU 智能解析为 Markdown。</p>
+          </div>
+        </div>
 
         <form id="convertForm">
           <label class="label" for="fileInput">选择文件</label>
           <input id="fileInput" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,image/*" required />
 
-          <button id="submitBtn" type="submit">开始转换</button>
+          <button id="submitBtn" type="submit" class="btn btn-primary">
+            <img src="/assets/icons/convert.svg" alt="" class="btn-icon" aria-hidden="true" />
+            <span>开始转换</span>
+          </button>
         </form>
 
-        <p id="status" class="status"></p>
+        <div id="status" class="status status-idle"></div>
       </section>
 
+      <!-- ===== Section 2: Markdown Result ===== -->
       <section class="card result-card">
-        <div class="result-head">
-          <h2>Markdown 结果</h2>
-          <button id="downloadBtn" type="button" disabled>下载 .md</button>
+        <div class="section-header">
+          <img src="/assets/icons/markdown.svg" alt="" class="section-icon" aria-hidden="true" />
+          <div class="result-head">
+            <h2>Markdown 结果</h2>
+            <button id="downloadBtn" type="button" class="btn btn-secondary" disabled>
+              <img src="/assets/icons/download.svg" alt="" class="btn-icon" aria-hidden="true" />
+              <span>下载 .md</span>
+            </button>
+          </div>
         </div>
         <textarea id="result" placeholder="转换结果会显示在这里..." spellcheck="false"></textarea>
       </section>
 
+      <!-- ===== Section 3: OpenClaw Agent Dispatch ===== -->
       <section class="card dispatch-card">
-        <h2>OpenClaw Agent 分发</h2>
-        <p class="sub">将当前 Markdown 交给统筹/技术/商务/审核 Agent 协同处理。</p>
+        <div class="section-header">
+          <img src="/assets/icons/dispatch.svg" alt="" class="section-icon" aria-hidden="true" />
+          <div>
+            <h2>OpenClaw Agent 分发</h2>
+            <p class="sub">将当前 Markdown 交给统筹/技术/商务/审核 Agent 协同处理。</p>
+          </div>
+        </div>
 
         <label class="label" for="dispatchObjective">分发目标（可选）</label>
         <textarea
@@ -44,29 +68,52 @@
         ></textarea>
 
         <div class="dispatch-head">
-          <button id="dispatchBtn" type="button" disabled>分配给 Agent</button>
-          <span id="dispatchStatus" class="status"></span>
+          <button id="dispatchBtn" type="button" class="btn btn-primary" disabled>
+            <img src="/assets/icons/dispatch.svg" alt="" class="btn-icon" aria-hidden="true" />
+            <span>分配给 Agent</span>
+          </button>
+          <div id="dispatchStatus" class="status status-idle"></div>
         </div>
 
         <div class="agent-grid">
-          <article class="agent-panel">
-            <h3>统筹虾</h3>
-            <p id="agentStatusCoordinator" class="agent-state">等待中</p>
+          <article class="agent-panel" data-agent="coordinator">
+            <div class="agent-header">
+              <img src="/assets/icons/coordinator.svg" alt="" class="agent-icon" aria-hidden="true" />
+              <div>
+                <h3>统筹虾</h3>
+                <p id="agentStatusCoordinator" class="agent-state" data-status="idle">等待中</p>
+              </div>
+            </div>
             <pre id="agentOutputCoordinator" class="agent-output"></pre>
           </article>
-          <article class="agent-panel">
-            <h3>技术虾</h3>
-            <p id="agentStatusTechnical" class="agent-state">等待中</p>
+          <article class="agent-panel" data-agent="technical">
+            <div class="agent-header">
+              <img src="/assets/icons/technical.svg" alt="" class="agent-icon" aria-hidden="true" />
+              <div>
+                <h3>技术虾</h3>
+                <p id="agentStatusTechnical" class="agent-state" data-status="idle">等待中</p>
+              </div>
+            </div>
             <pre id="agentOutputTechnical" class="agent-output"></pre>
           </article>
-          <article class="agent-panel">
-            <h3>商务虾</h3>
-            <p id="agentStatusCommercial" class="agent-state">等待中</p>
+          <article class="agent-panel" data-agent="commercial">
+            <div class="agent-header">
+              <img src="/assets/icons/commercial.svg" alt="" class="agent-icon" aria-hidden="true" />
+              <div>
+                <h3>商务虾</h3>
+                <p id="agentStatusCommercial" class="agent-state" data-status="idle">等待中</p>
+              </div>
+            </div>
             <pre id="agentOutputCommercial" class="agent-output"></pre>
           </article>
-          <article class="agent-panel">
-            <h3>审核虾</h3>
-            <p id="agentStatusReviewer" class="agent-state">等待中</p>
+          <article class="agent-panel" data-agent="reviewer">
+            <div class="agent-header">
+              <img src="/assets/icons/reviewer.svg" alt="" class="agent-icon" aria-hidden="true" />
+              <div>
+                <h3>审核虾</h3>
+                <p id="agentStatusReviewer" class="agent-state" data-status="idle">等待中</p>
+              </div>
+            </div>
             <pre id="agentOutputReviewer" class="agent-output"></pre>
           </article>
         </div>

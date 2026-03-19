@@ -19,6 +19,12 @@ const agentOutputEls = {
   commercial: document.getElementById('agentOutputCommercial'),
   reviewer: document.getElementById('agentOutputReviewer')
 };
+const agentPanelEls = {
+  coordinator: document.querySelector('.agent-panel[data-agent="coordinator"]'),
+  technical: document.querySelector('.agent-panel[data-agent="technical"]'),
+  commercial: document.querySelector('.agent-panel[data-agent="commercial"]'),
+  reviewer: document.querySelector('.agent-panel[data-agent="reviewer"]')
+};
 
 let latestMarkdown = '';
 let latestSourceName = 'result';
@@ -50,6 +56,108 @@ const AGENT_STATUS_TEXT = {
   working: '执行中',
   done: '已完成'
 };
+
+// Status class helpers
+const STATUS_CLASSES = ['status-idle', 'status-working', 'status-done', 'status-error'];
+const PANEL_CLASSES = ['is-working', 'is-done', 'is-error'];
+
+function setStatusClass(el, cls) {
+  STATUS_CLASSES.forEach(c => el.classList.remove(c));
+  if (cls) el.classList.add(cls);
+}
+
+function setPanelClass(el, cls) {
+  PANEL_CLASSES.forEach(c => el.classList.remove(c));
+  if (cls) el.classList.add(cls);
+}
+
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.style.color = '';
+  if (isError) {
+    setStatusClass(statusEl, 'status-error');
+  } else if (text === STAGE_TEXT.done) {
+    setStatusClass(statusEl, 'status-done');
+  } else if (text) {
+    setStatusClass(statusEl, 'status-working');
+  } else {
+    setStatusClass(statusEl, 'status-idle');
+  }
+}
+
+function setDispatchStatus(text, isError = false) {
+  dispatchStatusEl.textContent = text;
+  dispatchStatusEl.style.color = '';
+  if (isError) {
+    setStatusClass(dispatchStatusEl, 'status-error');
+  } else if (text === DISPATCH_STAGE_TEXT.completed) {
+    setStatusClass(dispatchStatusEl, 'status-done');
+  } else if (dispatchRunning) {
+    setStatusClass(dispatchStatusEl, 'status-working');
+  } else {
+    setStatusClass(dispatchStatusEl, 'status-idle');
+  }
+}
+
+function setBtnLoading(btn, loading) {
+  if (loading) {
+    btn.classList.add('is-loading');
+    const icon = btn.querySelector('.btn-icon');
+    if (icon) icon._origSrc = icon.src;
+    if (icon) icon.src = '/assets/icons/loading.svg';
+  } else {
+    btn.classList.remove('is-loading');
+    const icon = btn.querySelector('.btn-icon');
+    if (icon && icon._origSrc) icon.src = icon._origSrc;
+  }
+}
+
+function updateDispatchButton() {
+  const convertBusy = submitBtn.disabled;
+  dispatchBtn.disabled = convertBusy || dispatchRunning || !latestMarkdown;
+}
+
+function resetAgentPanels() {
+  for (const key of Object.keys(agentStatusEls)) {
+    agentStatusEls[key].textContent = AGENT_STATUS_TEXT.idle;
+    agentStatusEls[key].setAttribute('data-status', 'idle');
+    agentOutputEls[key].textContent = '';
+    if (agentPanelEls[key]) setPanelClass(agentPanelEls[key], null);
+  }
+}
+
+function updateAgentPanels(agentStatus) {
+  if (!agentStatus) return;
+  for (const key of Object.keys(agentStatusEls)) {
+    const item = agentStatus[key];
+    if (!item) continue;
+    const statusText = AGENT_STATUS_TEXT[item.status] || item.status || '未知';
+    agentStatusEls[key].textContent = statusText;
+    agentStatusEls[key].setAttribute('data-status', item.status || 'idle');
+    if (typeof item.output === 'string') {
+      agentOutputEls[key].textContent = item.output;
+    }
+    // Update panel visual state
+    if (agentPanelEls[key]) {
+      if (item.status === 'working') {
+        setPanelClass(agentPanelEls[key], 'is-working');
+      } else if (item.status === 'done') {
+        setPanelClass(agentPanelEls[key], 'is-done');
+      } else if (item.status === 'error') {
+        setPanelClass(agentPanelEls[key], 'is-error');
+      } else {
+        setPanelClass(agentPanelEls[key], null);
+      }
+    }
+  }
+}
+
+function setBusy(isBusy) {
+  submitBtn.disabled = isBusy;
+  fileInput.disabled = isBusy;
+  setBtnLoading(submitBtn, isBusy);
+  updateDispatchButton();
+}
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -134,6 +242,7 @@ dispatchBtn.addEventListener('click', async () => {
 
   dispatchRunning = true;
   updateDispatchButton();
+  setBtnLoading(dispatchBtn, true);
   resetAgentPanels();
   setDispatchStatus('正在连接 OpenClaw 并创建任务...');
 
@@ -164,50 +273,10 @@ dispatchBtn.addEventListener('click', async () => {
     setDispatchStatus(`分发失败: ${error.message}`, true);
   } finally {
     dispatchRunning = false;
+    setBtnLoading(dispatchBtn, false);
     updateDispatchButton();
   }
 });
-
-function setBusy(isBusy) {
-  submitBtn.disabled = isBusy;
-  fileInput.disabled = isBusy;
-  updateDispatchButton();
-}
-
-function setStatus(text, isError = false) {
-  statusEl.textContent = text;
-  statusEl.style.color = isError ? '#b31d2c' : '#1d3f68';
-}
-
-function setDispatchStatus(text, isError = false) {
-  dispatchStatusEl.textContent = text;
-  dispatchStatusEl.style.color = isError ? '#b31d2c' : '#1d3f68';
-}
-
-function updateDispatchButton() {
-  const convertBusy = submitBtn.disabled;
-  dispatchBtn.disabled = convertBusy || dispatchRunning || !latestMarkdown;
-}
-
-function resetAgentPanels() {
-  for (const key of Object.keys(agentStatusEls)) {
-    agentStatusEls[key].textContent = AGENT_STATUS_TEXT.idle;
-    agentOutputEls[key].textContent = '';
-  }
-}
-
-function updateAgentPanels(agentStatus) {
-  if (!agentStatus) return;
-  for (const key of Object.keys(agentStatusEls)) {
-    const item = agentStatus[key];
-    if (!item) continue;
-    const statusText = AGENT_STATUS_TEXT[item.status] || item.status || '未知';
-    agentStatusEls[key].textContent = statusText;
-    if (typeof item.output === 'string') {
-      agentOutputEls[key].textContent = item.output;
-    }
-  }
-}
 
 async function pollDispatchTask(taskId) {
   const startedAt = Date.now();
