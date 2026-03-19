@@ -169,11 +169,18 @@ async function ensureOpenClawReady() {
     await openclawClient.connect();
   }
 
+  // Auto-ensure all 4 roles on the OpenClaw server (idempotent, cached)
+  if (!openclawClient.rolesEnsured) {
+    logInfo('auto-ensuring OpenClaw roles...');
+    await openclawClient.ensureRoles(AGENTS);
+    logInfo('OpenClaw roles ensured', { count: openclawClient.rolesReadyCount });
+  }
+
   const config = agentDispatcher.validateConfig();
   if (!config.ok) {
-    throw new AppError(`OpenClaw agent session key 未配置: ${config.missing.join(', ')}`, {
+    throw new AppError(`OpenClaw 角色自动注册失败，未就绪: ${config.missing.join(', ')}`, {
       status: 500,
-      phase: 'openclaw_config'
+      phase: 'openclaw_roles'
     });
   }
   return agentDispatcher;
@@ -515,6 +522,9 @@ app.get('/api/openclaw/health', async (req, res) => {
     tokenConfigured: Boolean(OPENCLAW_TOKEN),
     connected: Boolean(openclawClient?.connected),
     authenticated: Boolean(openclawClient?.authenticated),
+    rolesEnsured: Boolean(openclawClient?.rolesEnsured),
+    rolesReadyCount: openclawClient?.rolesReadyCount || 0,
+    lastEnsureError: openclawClient?.lastEnsureError || null,
     taskCount: agentDispatcher ? agentDispatcher.tasks.size : 0
   };
 
@@ -526,6 +536,9 @@ app.get('/api/openclaw/health', async (req, res) => {
         ...baseInfo,
         connected: Boolean(openclawClient?.connected),
         authenticated: Boolean(openclawClient?.authenticated),
+        rolesEnsured: Boolean(openclawClient?.rolesEnsured),
+        rolesReadyCount: openclawClient?.rolesReadyCount || 0,
+        lastEnsureError: openclawClient?.lastEnsureError || null,
         deepCheck: true,
         health
       });
@@ -544,12 +557,15 @@ app.get('/api/openclaw/health', async (req, res) => {
 });
 
 app.get('/api/openclaw/agents', (_req, res) => {
+  const roleStatus = openclawClient ? openclawClient.getRoleStatus() : {};
   const agents = Object.entries(AGENTS).map(([key, agent]) => ({
     key,
     name: agent.name,
     emoji: agent.emoji,
     role: agent.role,
-    configured: Boolean(agent.sessionKey)
+    configured: true,
+    ready: Boolean(roleStatus[key]?.ready),
+    remoteId: roleStatus[key]?.remoteId || null
   }));
   res.json({ ok: true, agents });
 });

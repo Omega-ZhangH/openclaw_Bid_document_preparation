@@ -56,6 +56,35 @@ body {
   min-height: 100vh;
 }
 
+/* ===== Page Hero ===== */
+.page-hero {
+  background: linear-gradient(135deg, #0e76d9 0%, #1a56a8 60%, #0f3d6e 100%);
+  color: #fff;
+  padding: 36px 0 32px;
+  text-align: center;
+  box-shadow: 0 4px 20px rgba(14, 60, 120, 0.18);
+}
+
+.page-hero-inner {
+  width: min(1100px, 94vw);
+  margin: 0 auto;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.page-subtitle {
+  margin: 8px 0 0;
+  font-size: 15px;
+  opacity: 0.85;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
 /* ===== Layout ===== */
 .container {
   width: min(1100px, 94vw);
@@ -493,7 +522,18 @@ textarea {
     --card-padding: 16px;
   }
 
-  h1 { font-size: 19px; }
+  .page-hero {
+    padding: 24px 0 20px;
+  }
+
+  .page-title {
+    font-size: 22px;
+  }
+
+  .page-subtitle {
+    font-size: 13px;
+  }
+
   h2 { font-size: 16px; }
 
   .section-icon {
@@ -539,6 +579,19 @@ textarea {
 
   :root {
     --card-padding: 12px;
+  }
+
+  .page-hero {
+    padding: 18px 0 14px;
+  }
+
+  .page-title {
+    font-size: 19px;
+    letter-spacing: 0.5px;
+  }
+
+  .page-subtitle {
+    font-size: 12px;
   }
 
   .section-header {
