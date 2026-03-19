@@ -23,6 +23,7 @@ PORT=3000
 MINERU_TOKEN=你的_mineru_token
 OPENCLAW_TOKEN=你的_openclaw_token
 OPENCLAW_WS_URL=ws://127.0.0.1:18789
+OPENCLAW_WS_ORIGIN=           # 可选，云端跨域时可显式设置为 https://your-openclaw-domain
 ```
 
 Agent 会话 key（默认已在 `.env.example` 给出）可按需改成你自己的：
@@ -76,12 +77,16 @@ npm start
 1. OpenClaw 创建任务失败（`openclaw_config`）
 - 检查 `OPENCLAW_TOKEN` 与 `OPENCLAW_WS_URL`。
 
-2. Agent 状态长期停在 `queued` 或 `coordinating`
+2. OpenClaw deep health 报 `origin not allowed`
+- 优先把 `OPENCLAW_WS_URL` 设为网关域名（如 `wss://...`），系统会自动推导 Origin。
+- 若仍被拦截，显式设置 `OPENCLAW_WS_ORIGIN=https://你的网关域名`，并在网关 `gateway.controlUi.allowedOrigins` 放行该 Origin。
+
+3. Agent 状态长期停在 `queued` 或 `coordinating`
 - 检查 OpenClaw 本地服务是否已启动，`GET /api/openclaw/health?deep=1`。
 
-3. 报错 `missing scope: operator.write`
+4. 报错 `missing scope: operator.write`
 - 当前版本已内置自动降级：WebSocket 权限不足或超时时，会自动改走 `openclaw agent` CLI。
 - 若要强制走 CLI，可设置 `OPENCLAW_DISPATCH_TRANSPORT=cli`。
 
-4. OCR 报 `upload_to_oss` 超时
+5. OCR 报 `upload_to_oss` 超时
 - 本机到 `mineru.oss-cn-shanghai.aliyuncs.com` 网络不通，优先检查代理/VPN/防火墙。

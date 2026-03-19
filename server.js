@@ -30,6 +30,7 @@ const OSS_PROBE_URL =
   process.env.OSS_PROBE_URL || 'https://mineru.oss-cn-shanghai.aliyuncs.com/';
 const OPENCLAW_WS_URL = process.env.OPENCLAW_WS_URL || 'ws://127.0.0.1:18789';
 const OPENCLAW_TOKEN = process.env.OPENCLAW_TOKEN || '';
+const OPENCLAW_WS_ORIGIN = process.env.OPENCLAW_WS_ORIGIN || '';
 
 const SUPPORTED_EXTENSIONS = new Set([
   '.pdf',
@@ -150,7 +151,9 @@ async function ensureOpenClawReady() {
   }
 
   if (!openclawClient || !agentDispatcher) {
-    openclawClient = new OpenClawClient(OPENCLAW_WS_URL, OPENCLAW_TOKEN);
+    openclawClient = new OpenClawClient(OPENCLAW_WS_URL, OPENCLAW_TOKEN, {
+      wsOrigin: OPENCLAW_WS_ORIGIN || undefined
+    });
     agentDispatcher = new AgentDispatcher(openclawClient);
     agentDispatcher.on('progress', (event) => {
       if (event.type === 'stream') return;
@@ -474,6 +477,7 @@ app.get('/api/health', (_req, res) => {
     queueSize: jobs.size,
     openclaw: {
       wsUrl: OPENCLAW_WS_URL,
+      wsOrigin: OPENCLAW_WS_ORIGIN || null,
       tokenConfigured: Boolean(OPENCLAW_TOKEN),
       connected: Boolean(openclawClient?.connected),
       authenticated: Boolean(openclawClient?.authenticated),
@@ -507,6 +511,7 @@ app.get('/api/openclaw/health', async (req, res) => {
   const baseInfo = {
     ok: true,
     wsUrl: OPENCLAW_WS_URL,
+    wsOrigin: OPENCLAW_WS_ORIGIN || null,
     tokenConfigured: Boolean(OPENCLAW_TOKEN),
     connected: Boolean(openclawClient?.connected),
     authenticated: Boolean(openclawClient?.authenticated),
