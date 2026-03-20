@@ -151,8 +151,10 @@ async function ensureOpenClawReady() {
   }
 
   if (!openclawClient || !agentDispatcher) {
+    const scopesEnv = (process.env.OPENCLAW_SCOPES || '').trim();
     openclawClient = new OpenClawClient(OPENCLAW_WS_URL, OPENCLAW_TOKEN, {
-      wsOrigin: OPENCLAW_WS_ORIGIN || undefined
+      wsOrigin: OPENCLAW_WS_ORIGIN || undefined,
+      scopes: scopesEnv ? scopesEnv.split(',').map(s => s.trim()) : undefined
     });
     agentDispatcher = new AgentDispatcher(openclawClient);
     agentDispatcher.on('progress', (event) => {
