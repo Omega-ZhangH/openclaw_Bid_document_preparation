@@ -171,18 +171,24 @@ async function ensureOpenClawReady() {
     await openclawClient.connect();
   }
 
-  // Auto-ensure all 4 roles on the OpenClaw server (idempotent, cached)
+  const config = agentDispatcher.validateConfig();
   if (!openclawClient.rolesEnsured) {
-    logInfo('auto-ensuring OpenClaw roles...');
-    await openclawClient.ensureRoles(AGENTS);
-    logInfo('OpenClaw roles ensured', { count: openclawClient.rolesReadyCount });
+    try {
+      logInfo('auto-ensuring OpenClaw roles...');
+      await openclawClient.ensureRoles(AGENTS);
+      logInfo('OpenClaw roles ensured', { count: openclawClient.rolesReadyCount });
+    } catch (error) {
+      logError('OpenClaw role ensure failed, falling back to session mode when possible', {
+        error: serializeError(error)
+      });
+    }
   }
 
-  const config = agentDispatcher.validateConfig();
-  if (!config.ok) {
-    throw new AppError(`OpenClaw 角色自动注册失败，未就绪: ${config.missing.join(', ')}`, {
+  const finalConfig = agentDispatcher.validateConfig();
+  if (!finalConfig.ok) {
+    throw new AppError(`OpenClaw 分发配置未就绪: ${finalConfig.missing.join(', ')}`, {
       status: 500,
-      phase: 'openclaw_roles'
+      phase: 'openclaw_dispatch_config'
     });
   }
   return agentDispatcher;
